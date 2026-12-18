@@ -67,6 +67,41 @@
     '7. 老版单子（没有红色编号的那种）同样按上面的字段输出，审批编号等多余栏不用管。'
   ].join('\n');
 
+  // ---- 限定词（候选词表）：部门名称默认只认 高一/高二/高三，材料名称可留空 ----
+  var DEFAULT_DEPT_WORDS = '高一,高二,高三';
+
+  function parseWords(s) {
+    return String(s == null ? '' : s).split(/[\s,，、;；\/]+/).map(function (x) { return x.trim(); }).filter(function (x) { return !!x; });
+  }
+
+  function currentWordLists() {
+    var st = (typeof state !== 'undefined' && state.settings) ? state.settings : {};
+    var d = st.deptWords === undefined ? DEFAULT_DEPT_WORDS : st.deptWords;
+    return { dept: parseWords(d), mat: parseWords(st.matWords || '') };
+  }
+
+  function matchWords(value, words) {
+    if (!value || !words.length) return value;
+    for (var i = 0; i < words.length; i++) if (words[i] === value) return value;
+    for (var j = 0; j < words.length; j++) if (value.indexOf(words[j]) >= 0) return words[j];
+    return value; // 没匹配上就原样保留（会被标待核对）
+  }
+
+  /** 基础提示词 + 本次设置的限定词规则 */
+  function buildPrompt(settings) {
+    var lines = PROMPT.split('\n');
+    var st = settings || {};
+    var dw = parseWords(st.deptWords === undefined ? DEFAULT_DEPT_WORDS : st.deptWords);
+    var mw = parseWords(st.matWords || '');
+    if (dw.length) {
+      lines.push('8. 「部门名称」只填这几个词里的一个：' + dw.join('、') + '。手写的部门名可能带前缀或很潦草（比如“文理高一”），要判断出对应的词后统一填词表里的词；判断不出来就填最像的词并放进 uncertain。');
+    }
+    if (mw.length) {
+      lines.push('9. 「材料名称」只填这几个词里的一个：' + mw.join('、') + '。手写内容不是词表原词时选最像的并放进 uncertain；完全判断不了就填最像的并放进 uncertain。');
+    }
+    return lines.join('\n');
+  }
+
   // 演示模式：6 张真实审批单照片的 SHA-1 -> 识别结果样例（仅用于体验流程）
   var MOCK_TABLE = {
     'c62ed9cf86952a5429e21ffcfa9c7496360714b4': {
@@ -129,7 +164,7 @@
   function saveRecords() { localStorage.setItem(LS_RECORDS, JSON.stringify(state.records)); }
 
   function defaultSettings() {
-    return { provider: 'siliconflow', apiKey: '', model: '', baseUrl: '' };
+    return { provider: 'siliconflow', apiKey: '', model: '', baseUrl: '', deptWords: '高一,高二,高三', matWords: '' };
   }
   function loadSettings() {
     var s = defaultSettings();
@@ -140,6 +175,8 @@
         if (typeof v.apiKey === 'string') s.apiKey = v.apiKey;
         if (typeof v.model === 'string') s.model = v.model;
         if (typeof v.baseUrl === 'string') s.baseUrl = v.baseUrl;
+        if (typeof v.deptWords === 'string') s.deptWords = v.deptWords;
+        if (typeof v.matWords === 'string') s.matWords = v.matWords;
       }
     } catch (e) { /* ignore */ }
     return s;
@@ -197,6 +234,9 @@
       '纸张规格': normPaper(pick(raw, ['纸张规格', '纸型', '纸型规格'])),
       '备注': normText(pick(raw, ['备注']))
     };
+    var wl = currentWordLists();
+    if (wl.dept.length) rec['部门名称'] = matchWords(rec['部门名称'], wl.dept);
+    if (wl.mat.length) rec['材料名称'] = matchWords(rec['材料名称'], wl.mat);
     var unc = raw['uncertain'];
     if (typeof unc === 'string') unc = unc.split(/[,，、;；\s]+/);
     if (!Array.isArray(unc)) unc = [];
@@ -216,6 +256,10 @@
     if (rec['份数'] && !/^\d+$/.test(rec['份数'])) mark('份数');
     // 手写的部门/材料名连笔多、模型最容易认错，默认提示核对（skipDefault 用于已核对过的保存/导入）
     if (!(opts && opts.skipDefault)) { mark('部门名称'); mark('材料名称'); }
+    if (!(opts && opts.skipDefault)) {
+      if (wl.dept.length && rec['部门名称'] && wl.dept.indexOf(rec['部门名称']) < 0) mark('部门名称');
+      if (wl.mat.length && rec['材料名称'] && wl.mat.indexOf(rec['材料名称']) < 0) mark('材料名称');
+    }
     rec.uncertain = list;
     return rec;
   }
@@ -273,7 +317,7 @@
         role: 'user',
         content: [
           { type: 'image_url', image_url: { url: dataUrl } },
-          { type: 'text', text: PROMPT }
+          { type: 'text', text: buildPrompt(settings) }
         ]
       }],
       temperature: 0.01,
@@ -583,6 +627,8 @@
     $('setApiKey').value = state.settings.apiKey || '';
     $('setModel').value = state.settings.model || '';
     $('setBaseUrl').value = state.settings.baseUrl || '';
+    $('setDeptWords').value = state.settings.deptWords === undefined ? DEFAULT_DEPT_WORDS : state.settings.deptWords;
+    $('setMatWords').value = state.settings.matWords || '';
     syncProviderFields();
     $('settingsDlg').showModal();
   }
@@ -602,7 +648,9 @@
       provider: $('setProvider').value,
       apiKey: $('setApiKey').value.trim(),
       model: $('setModel').value.trim(),
-      baseUrl: $('setBaseUrl').value.trim()
+      baseUrl: $('setBaseUrl').value.trim(),
+      deptWords: $('setDeptWords').value.trim(),
+      matWords: $('setMatWords').value.trim()
     };
     saveSettings();
     refreshSetupWarn();
@@ -798,6 +846,8 @@
     normInt: normInt,
     normPaper: normPaper,
     normCode: normCode,
+    buildPrompt: buildPrompt,
+    parseWords: parseWords,
     state: state
   };
 

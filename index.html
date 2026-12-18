@@ -81,6 +81,14 @@
       <span>模型（不填用默认）</span>
       <input id="setModel" type="text" autocomplete="off" placeholder="qwen-vl-plus">
     </label>
+    <label class="fld" id="rowDeptWords">
+      <span>部门名称限定词（逗号分隔，只输出这些词之一）</span>
+      <input id="setDeptWords" type="text" autocomplete="off" placeholder="高一,高二,高三">
+    </label>
+    <label class="fld" id="rowMatWords">
+      <span>材料名称限定词（可留空，留空 = 不限定）</span>
+      <input id="setMatWords" type="text" autocomplete="off" placeholder="如 语文,数学,英语,物理,化学">
+    </label>
     <p class="dlg-note" id="providerNote"></p>
     <p class="dlg-note">所有设置和数据只存在这台手机的浏览器里，不会上传到别处（识别时图片会发给所选模型接口）。</p>
 
