@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>印刷审批单录入</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1>印刷审批单录入</h1>
+  <button id="btnSettings" class="btn ghost" type="button">⚙ 设置</button>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="scan" type="button">拍照录入</button>
+  <button class="tab" data-tab="list" type="button">记录 <span id="tabCount" class="pill">0</span></button>
+</nav>
+
+<main>
+  <!-- ============ 拍照录入 ============ -->
+  <section id="tabScan" class="tabpane">
+    <div id="setupWarn" class="notice hidden">
+      还没配置识别接口：点右上角「⚙ 设置」，选供应商并填 API Key（演示模式不用填）。
+    </div>
+
+    <div class="upload-row">
+      <label class="btn primary big" for="camInput">📷 拍照识别</label>
+      <input id="camInput" type="file" accept="image/*" capture="environment" hidden>
+      <label class="btn big" for="albumInput">🖼 相册选图</label>
+      <input id="albumInput" type="file" accept="image/*" multiple hidden>
+    </div>
+    <p class="hint">拍一张识别一张；可以连续拍多张，识别完核对红框字段再点「保存」。</p>
+
+    <div id="cards"></div>
+
+    <div id="scanActions" class="sticky-actions hidden">
+      <button id="btnSaveAll" class="btn primary big" type="button">全部保存</button>
+    </div>
+  </section>
+
+  <!-- ============ 记录 ============ -->
+  <section id="tabList" class="tabpane hidden">
+    <div class="list-toolbar">
+      <label class="chk-all"><input id="chkAll" type="checkbox" checked> 全选</label>
+      <span id="listSummary" class="summary"></span>
+    </div>
+    <div class="export-row">
+      <button id="btnExportSel" class="btn primary" type="button">导出所选 Excel</button>
+      <button id="btnExportAll" class="btn" type="button">导出全部</button>
+    </div>
+    <div id="listBox"></div>
+  </section>
+</main>
+
+<!-- ============ 设置弹窗 ============ -->
+<dialog id="settingsDlg" class="dlg">
+  <form method="dialog" id="settingsForm">
+    <h2>设置</h2>
+    <label class="fld">
+      <span>识别接口</span>
+      <select id="setProvider">
+        <option value="siliconflow">硅基流动（SiliconFlow）</option>
+        <option value="dashscope">阿里云百炼（通义千问 VL）</option>
+        <option value="ark">火山方舟（豆包视觉）</option>
+        <option value="custom">自定义（OpenAI 兼容接口）</option>
+        <option value="mock">演示模式（不调接口，用内置样例）</option>
+      </select>
+    </label>
+    <label class="fld" id="rowApiKey">
+      <span>API Key</span>
+      <input id="setApiKey" type="password" autocomplete="off" placeholder="粘贴 API Key">
+    </label>
+    <label class="fld" id="rowBaseUrl">
+      <span>接口地址（OpenAI 兼容）</span>
+      <input id="setBaseUrl" type="url" autocomplete="off" placeholder="https://…/v1/chat/completions">
+    </label>
+    <label class="fld" id="rowModel">
+      <span>模型（不填用默认）</span>
+      <input id="setModel" type="text" autocomplete="off" placeholder="qwen-vl-plus">
+    </label>
+    <p class="dlg-note" id="providerNote"></p>
+    <p class="dlg-note">所有设置和数据只存在这台手机的浏览器里，不会上传到别处（识别时图片会发给所选模型接口）。</p>
+
+    <div class="dlg-btns">
+      <button id="btnSettingsSave" class="btn primary" type="button">保存</button>
+      <button class="btn" type="button" onclick="document.getElementById('settingsDlg').close()">取消</button>
+    </div>
+
+    <hr>
+    <div class="backup-row">
+      <button id="btnExportBackup" class="btn small" type="button">导出备份 JSON</button>
+      <label class="btn small" for="importBackupInput">导入备份</label>
+      <input id="importBackupInput" type="file" accept="application/json,.json" hidden>
+      <button id="btnClear" class="btn small danger" type="button">清空记录</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ============ 编辑记录弹窗 ============ -->
+<dialog id="editDlg" class="dlg">
+  <form method="dialog">
+    <h2>修改记录</h2>
+    <div id="editFields"></div>
+    <div class="dlg-btns">
+      <button id="btnEditSave" class="btn primary" type="button">保存</button>
+      <button class="btn" type="button" onclick="document.getElementById('editDlg').close()">取消</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
